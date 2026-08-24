@@ -1,0 +1,24 @@
+# Node dependencies (Never commit these!)
+node_modules/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# Environment variables (If you add API keys or secrets later)
+.env
+
+# Local SSL Certificates (If you used Method B to test on your phone)
+server.key
+server.cert
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db

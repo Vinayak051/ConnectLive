@@ -5,7 +5,14 @@ const path = require('path');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+
+// FIX: Explicitly configure CORS for Socket.io to prevent cloud proxy blocking
+const io = new Server(server, {
+    cors: {
+        origin: "*", // Allows connections when hosted on Render
+        methods: ["GET", "POST"]
+    }
+});
 
 // Serve the index.html file statically
 app.use(express.static(path.join(__dirname)));
@@ -38,7 +45,8 @@ io.on('connection', (socket) => {
     socket.on('join-room', ({ passkey }, callback) => {
         const room = rooms.get(passkey);
 
-        if (!room) return callback({ success: false, message: 'Invalid passkey. Session not found.' });
+        // FIX: Clearer error if the joiner tries to connect before the host clicks "Enter Room"
+        if (!room) return callback({ success: false, message: 'Host has not entered the room yet, or passkey is invalid.' });
         if (room.participants.size >= room.maxUsers) return callback({ success: false, message: 'Session is full.' });
 
         // Get list of existing users to return to the joiner
@@ -88,10 +96,10 @@ io.on('connection', (socket) => {
     socket.on('disconnect', handleLeave);
 });
 
+// Using dynamic port for Render
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
     console.log(`\n=========================================`);
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
-    console.log(`🔗 Run 'ngrok http ${PORT}' to test on mobile`);
+    console.log(`🚀 Server running on port ${PORT}`);
     console.log(`=========================================\n`);
 });

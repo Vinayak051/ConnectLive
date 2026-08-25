@@ -15,7 +15,7 @@ const io = new Server(server, {
 });
 
 app.use(compression());
-app.use(express.static(path.join(__dirname), { maxAge: '1h' }));
+app.use(express.static(path.join(__dirname), { maxAge: 0 }));
 
 // ==========================================
 // 1. MONGODB CONNECTION & USER SCHEMA

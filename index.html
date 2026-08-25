@@ -2,11 +2,14 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>ConnectLive</title>
+    <!-- PWA Requirements -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3845/3845800.png">
     
-    <!-- Custom SVG Favicon (No extra files needed) -->
-    <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%232563eb"><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>' type="image/svg+xml">
+    <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%234f46e5"><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>' type="image/svg+xml">
     
     <script src="https://cdn.tailwindcss.com"></script>
     <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
@@ -15,66 +18,69 @@
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
 
     <style>
-        body { background-color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; overflow: hidden; }
-        
-        /* Water Ripple CSS */
-        .ripple-btn { position: relative; overflow: hidden; transition: background 400ms; }
-        span.ripple {
-            position: absolute; border-radius: 50%; transform: scale(0);
-            animation: ripple-animation 600ms linear;
-            background-color: rgba(255, 255, 255, 0.4); pointer-events: none;
-        }
-        .ripple-btn-light span.ripple { background-color: rgba(0, 0, 0, 0.1); }
+        body { background-color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; }
+        .ripple-btn { position: relative; overflow: hidden; }
+        span.ripple { position: absolute; border-radius: 50%; transform: scale(0); animation: ripple-animation 600ms cubic-bezier(0.25, 1, 0.5, 1); background-color: rgba(255, 255, 255, 0.35); pointer-events: none; }
         @keyframes ripple-animation { to { transform: scale(4); opacity: 0; } }
-
-        .fade-in { animation: fadeIn 0.3s ease-in-out; }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
+        .fade-in { animation: fadeIn 0.25s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .pulse-ring { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.7); animation: pulse-ring-anim 2s infinite cubic-bezier(0.66, 0, 0, 1); }
+        @keyframes pulse-ring-anim { to { box-shadow: 0 0 0 24px rgba(79, 70, 229, 0); } }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<body>
-    <div id="root"></div>
+<body class="h-screen w-screen overflow-hidden flex items-center justify-center text-slate-100">
+    <div id="root" class="h-full w-full"></div>
 
     <script type="text/babel">
         const { useState, useEffect, useRef } = React;
         const socket = io();
 
         // ==========================================
-        // UI COMPONENTS
+        // 1. ICONS & UI PRIMITIVES
         // ==========================================
+        const Icons = {
+            Phone: ({ className = "w-5 h-5" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>),
+            PhoneOff: ({ className = "w-5 h-5" }) => (<svg className={className} fill="currentColor" viewBox="0 0 24 24"><path d="M6.62 10.79a15.46 15.46 0 006.59 6.59l2.2-2.2a1.5 1.5 0 011.53-.36c.82.27 1.68.41 2.56.41a1.5 1.5 0 011.5 1.5V20a1.5 1.5 0 01-1.5 1.5C11.49 21.5 2.5 12.51 2.5 1.5A1.5 1.5 0 014 0h3.27a1.5 1.5 0 011.5 1.5c0 .88.14 1.74.41 2.56a1.5 1.5 0 01-.36 1.53l-2.2 2.2z" transform="rotate(135 12 12)"/></svg>),
+            Video: ({ className = "w-5 h-5" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><rect x="2" y="6" width="13" height="12" rx="2" strokeWidth="2"/><path d="M15 10l5-3v10l-5-3v-4z" strokeLinejoin="round"/></svg>),
+            VideoOff: ({ className = "w-5 h-5" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M3 3l18 18M9 6h6a2 2 0 012 2v6m0 4a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h1m9 4l5-3v10l-5-3" strokeLinecap="round" strokeLinejoin="round"/></svg>),
+            Mic: ({ className = "w-5 h-5" }) => (<svg className={className} viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3zm5-3a1 1 0 00-2 0 3 3 0 01-6 0 1 1 0 00-2 0 5 5 0 004 4.9V19H8a1 1 0 100 2h8a1 1 0 100-2h-3v-3.1a5 5 0 004-4.9z"/></svg>),
+            MicOff: ({ className = "w-5 h-5" }) => (<svg className={className} viewBox="0 0 24 24" fill="currentColor"><path d="M5.27 4.27a1 1 0 00-1.42 1.42L8 9.84V11a4 4 0 005.92 3.5l2.81 2.81A6 6 0 0113 18.91V21h2a1 1 0 100-2h-.8v-.5a7 7 0 003.03-1.78l1.5 1.5a1 1 0 001.42-1.42l-14.88-14.88zM12 14a3 3 0 01-3-3v-.16l3.16 3.16H12zm5-3a1 1 0 00-2 0v.17l2 2V11zm-8.84-7.4A3 3 0 0114 6v2.17l2 2V6a4 4 0 00-7.84-1.4L8.16 5.6z"/></svg>),
+            Search: ({ className = "w-5 h-5" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>),
+            UserPlus: ({ className = "w-5 h-5" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>),
+            Users: ({ className = "w-5 h-5" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>),
+            Clock: ({ className = "w-5 h-5" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>),
+            Grid: ({ className = "w-5 h-5" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>),
+            Plus: ({ className = "w-5 h-5" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4"/></svg>),
+            IncomingCall: ({ className = "w-4 h-4" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>),
+            OutgoingCall: ({ className = "w-4 h-4" }) => (<svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>)
+        };
+
         const RippleButton = ({ children, onClick, className = '', variant = 'primary', type = 'button', disabled = false }) => {
-            const createRipple = (event) => {
-                if(disabled) return;
-                const button = event.currentTarget;
+            const createRipple = (e) => {
+                if (disabled) return;
+                const btn = e.currentTarget;
                 const circle = document.createElement("span");
-                const diameter = Math.max(button.clientWidth, button.clientHeight);
-                const radius = diameter / 2;
-                const rect = button.getBoundingClientRect();
-                
-                circle.style.width = circle.style.height = `${diameter}px`;
-                circle.style.left = `${event.clientX - rect.left - radius}px`;
-                circle.style.top = `${event.clientY - rect.top - radius}px`;
+                const d = Math.max(btn.clientWidth, btn.clientHeight);
+                circle.style.width = circle.style.height = `${d}px`;
+                circle.style.left = `${e.clientX - btn.getBoundingClientRect().left - d/2}px`;
+                circle.style.top = `${e.clientY - btn.getBoundingClientRect().top - d/2}px`;
                 circle.classList.add("ripple");
-
-                const ripple = button.getElementsByClassName("ripple")[0];
-                if (ripple) ripple.remove();
-                button.appendChild(circle);
-                
-                if (onClick) onClick(event);
+                const old = btn.querySelector(".ripple");
+                if (old) old.remove();
+                btn.appendChild(circle);
+                if (onClick) onClick(e);
             };
-
-            const baseStyle = "ripple-btn font-semibold py-3 px-6 rounded-lg shadow-sm focus:outline-none transition-all duration-200 flex items-center justify-center gap-2";
             const variants = {
-                primary: disabled ? "bg-blue-400 text-white cursor-not-allowed" : "bg-blue-600 text-white hover:bg-blue-700",
-                secondary: "ripple-btn-light bg-white text-gray-700 border border-gray-300 hover:bg-gray-50",
-                danger: "bg-red-500 text-white hover:bg-red-600",
-                dark: "bg-gray-700/80 hover:bg-gray-600 text-white backdrop-blur-sm"
+                primary: "bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30",
+                secondary: "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80",
+                danger: "bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/30",
+                success: "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/30",
+                icon: disabled ? "bg-slate-800/30 text-slate-600 cursor-not-allowed rounded-full p-2.5" : "bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white rounded-full p-2.5 shadow-sm"
             };
-
             return (
-                <button type={type} onClick={createRipple} disabled={disabled} className={`${baseStyle} ${variants[variant]} ${className}`}>
+                <button type={type} onClick={createRipple} disabled={disabled} className={`ripple-btn font-medium transition-all duration-200 flex items-center justify-center select-none active:scale-95 focus:outline-none ${variants[variant]} ${className}`}>
                     {children}
                 </button>
             );
@@ -82,26 +88,21 @@
 
         const VideoBox = ({ stream, name, muted = false, isLocal = false }) => {
             const videoRef = useRef(null);
-            useEffect(() => {
-                if (videoRef.current && stream) {
-                    videoRef.current.srcObject = stream;
-                }
-            }, [stream]);
-
+            useEffect(() => { if (videoRef.current && stream) videoRef.current.srcObject = stream; }, [stream]);
             return (
-                <div className="bg-gray-900 rounded-xl overflow-hidden relative shadow-lg flex items-center justify-center w-full h-full min-h-0 min-w-0 border border-gray-800">
+                <div className="bg-slate-900 rounded-2xl overflow-hidden relative shadow-2xl flex items-center justify-center w-full h-full min-h-0 min-w-0 border border-slate-800">
                     {stream ? (
-                        <video 
-                            ref={videoRef} 
-                            autoPlay 
-                            playsInline 
-                            muted={muted} 
-                            className={`w-full h-full object-cover ${isLocal ? 'transform scale-x-[-1]' : ''}`} 
-                        />
+                        <video ref={videoRef} autoPlay playsInline muted={muted} className={`w-full h-full object-cover ${isLocal ? 'transform scale-x-[-1]' : ''}`} />
                     ) : (
-                        <div className="text-gray-500 animate-pulse text-sm md:text-base">Loading Video...</div>
+                        <div className="flex flex-col items-center gap-3">
+                            <div className="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 font-bold text-xl border border-slate-700">
+                                {name ? name.charAt(0).toUpperCase() : '?'}
+                            </div>
+                            <span className="text-xs text-slate-500">Connecting...</span>
+                        </div>
                     )}
-                    <div className="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md text-white px-3 py-1.5 rounded-md text-xs font-medium max-w-[90%] truncate">
+                    <div className="absolute bottom-3 left-3 bg-slate-950/70 backdrop-blur-md text-white px-3 py-1 rounded-lg text-xs font-medium border border-white/10 flex items-center gap-1.5">
+                        {isLocal && <span className="w-2 h-2 rounded-full bg-indigo-500"></span>}
                         {name}
                     </div>
                 </div>
@@ -109,61 +110,98 @@
         };
 
         // ==========================================
-        // MAIN APPLICATION
+        // 2. MAIN APP COMPONENT
         // ==========================================
         const App = () => {
-            const [view, setView] = useState('dashboard');
-            const [passkey, setPasskey] = useState('');
-            const [participantsCount, setParticipantsCount] = useState(4);
-            const [sessionInfo, setSessionInfo] = useState(null);
-            const [error, setError] = useState('');
+            const [user, setUser] = useState(null);
+            const [activeTab, setActiveTab] = useState('contacts');
+            const [contacts, setContacts] = useState([]);
+            const [callHistory, setCallHistory] = useState([]);
             
-            // WebRTC & Media States
-            const [localStream, setLocalStream] = useState(null);
-            const [remoteStreams, setRemoteStreams] = useState({});
+            // Search States
+            const [localSearchQuery, setLocalSearchQuery] = useState('');
+            const [globalSearchQuery, setGlobalSearchQuery] = useState('');
+            const [globalSearchResults, setGlobalSearchResults] = useState(null);
+            const [isSearching, setIsSearching] = useState(false);
+            const [toastMessage, setToastMessage] = useState('');
+
+            // Call States
+            const [callState, setCallState] = useState({ status: 'idle', partnerSocketId: null, partnerName: '', callType: 'video', isMeeting: false, passkey: '' });
+            const [callDuration, setCallDuration] = useState(0);
             const [isMicOn, setIsMicOn] = useState(true);
             const [isCamOn, setIsCamOn] = useState(true);
-
-            // Floating Controls State
             const [showControls, setShowControls] = useState(true);
-            const controlsTimeout = useRef(null);
             
-            // Refs
-            const peersRef = useRef({});
+            const controlsTimeout = useRef(null);
+            const callTimerRef = useRef(null);
+            const [localStream, setLocalStream] = useState(null);
+            const [remoteStreams, setRemoteStreams] = useState({});
             const localStreamRef = useRef(null);
+            const peersRef = useRef({});
             const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
-            // === Floating UI Logic ===
-            const handleUserActivity = () => {
-                setShowControls(true);
-                if (controlsTimeout.current) clearTimeout(controlsTimeout.current);
-                controlsTimeout.current = setTimeout(() => setShowControls(false), 3000);
-            };
-
+            const showToast = (msg) => { setToastMessage(msg); setTimeout(() => setToastMessage(''), 3000); };
+            const triggerUserActivity = () => { setShowControls(true); if (controlsTimeout.current) clearTimeout(controlsTimeout.current); controlsTimeout.current = setTimeout(() => setShowControls(false), 3500); };
+            
             useEffect(() => {
-                return () => {
-                    if (controlsTimeout.current) clearTimeout(controlsTimeout.current);
-                };
-            }, []);
+                if (callState.status === 'connected') {
+                    setCallDuration(0);
+                    callTimerRef.current = setInterval(() => setCallDuration(p => p + 1), 1000);
+                } else {
+                    if (callTimerRef.current) clearInterval(callTimerRef.current);
+                    setCallDuration(0);
+                }
+                return () => clearInterval(callTimerRef.current);
+            }, [callState.status]);
 
-            // === WebRTC Logic ===
+            const formatDuration = (sec) => `${Math.floor(sec / 60).toString().padStart(2, '0')}:${(sec % 60).toString().padStart(2, '0')}`;
+
+            // ==========================================
+            // 3. WEBRTC SIGNALING
+            // ==========================================
             const createPeerConnection = (targetSocketId) => {
                 const pc = new RTCPeerConnection(rtcConfig);
                 peersRef.current[targetSocketId] = pc;
-
-                if (localStreamRef.current) {
-                    localStreamRef.current.getTracks().forEach(track => pc.addTrack(track, localStreamRef.current));
-                }
-
+                if (localStreamRef.current) localStreamRef.current.getTracks().forEach(track => pc.addTrack(track, localStreamRef.current));
                 pc.ontrack = (event) => setRemoteStreams(prev => ({ ...prev, [targetSocketId]: event.streams[0] }));
-                pc.onicecandidate = (event) => {
-                    if (event.candidate) socket.emit('webrtc-ice-candidate', { targetSocketId, candidate: event.candidate });
-                };
-
+                pc.onicecandidate = (event) => { if (event.candidate) socket.emit('webrtc-ice-candidate', { targetSocketId, candidate: event.candidate }); };
                 return pc;
             };
 
+            const startLocalMedia = async (withVideo = true) => {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: withVideo, audio: true });
+                    setLocalStream(stream); localStreamRef.current = stream; setIsCamOn(withVideo); setIsMicOn(true);
+                    return stream;
+                } catch (err) { showToast('Camera/Mic permission denied.'); return null; }
+            };
+
+            const stopAllMedia = () => {
+                if (localStreamRef.current) localStreamRef.current.getTracks().forEach(t => t.stop());
+                Object.values(peersRef.current).forEach(pc => pc.close());
+                peersRef.current = {}; setLocalStream(null); localStreamRef.current = null; setRemoteStreams({});
+            };
+
+            // ==========================================
+            // 4. SOCKET EVENT LISTENERS
+            // ==========================================
             useEffect(() => {
+                socket.on('contacts:update', (updated) => setContacts(updated));
+                socket.on('call:incoming', ({ callerSocketId, callerName, callType }) => {
+                    setCallState({ status: 'incoming', partnerSocketId: callerSocketId, partnerName: callerName, callType, isMeeting: false, passkey: '' });
+                });
+                socket.on('call:accepted', async ({ responderSocketId, responderName, callType }) => {
+                    setCallState(prev => ({ ...prev, status: 'connected', partnerSocketId: responderSocketId, partnerName: responderName }));
+                    const pc = createPeerConnection(responderSocketId);
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+                    socket.emit('webrtc-offer', { targetSocketId: responderSocketId, offer });
+                    logCallHistory(responderName, callType, 'outgoing', false);
+                });
+                socket.on('call:rejected', ({ reason }) => { showToast(reason); stopAllMedia(); resetCallState(); });
+                socket.on('call:ended', () => { showToast('Call ended.'); stopAllMedia(); resetCallState(); });
+
+                // WebRTC
                 socket.on('webrtc-offer', async ({ callerSocketId, offer }) => {
                     const pc = createPeerConnection(callerSocketId);
                     await pc.setRemoteDescription(new RTCSessionDescription(offer));
@@ -171,268 +209,360 @@
                     await pc.setLocalDescription(answer);
                     socket.emit('webrtc-answer', { targetSocketId: callerSocketId, answer });
                 });
-
                 socket.on('webrtc-answer', async ({ responderSocketId, answer }) => {
                     const pc = peersRef.current[responderSocketId];
                     if (pc) await pc.setRemoteDescription(new RTCSessionDescription(answer));
                 });
-
                 socket.on('webrtc-ice-candidate', async ({ senderSocketId, candidate }) => {
                     const pc = peersRef.current[senderSocketId];
                     if (pc) await pc.addIceCandidate(new RTCIceCandidate(candidate));
                 });
-
                 socket.on('user-left', ({ socketId }) => {
-                    if (peersRef.current[socketId]) {
-                        peersRef.current[socketId].close();
-                        delete peersRef.current[socketId];
-                    }
-                    setRemoteStreams(prev => {
-                        const next = { ...prev };
-                        delete next[socketId];
-                        return next;
-                    });
+                    if (peersRef.current[socketId]) { peersRef.current[socketId].close(); delete peersRef.current[socketId]; }
+                    setRemoteStreams(prev => { const copy = { ...prev }; delete copy[socketId]; return copy; });
                 });
 
-                return () => {
-                    socket.off('webrtc-offer');
-                    socket.off('webrtc-answer');
-                    socket.off('webrtc-ice-candidate');
-                    socket.off('user-left');
-                };
+                return () => socket.off();
             }, []);
 
-            const startLocalMedia = async () => {
-                try {
-                    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-                    setLocalStream(stream);
-                    localStreamRef.current = stream;
-                    return true;
-                } catch (err) {
-                    setError('Camera/Microphone permission denied.');
-                    return false;
-                }
-            };
+            const resetCallState = () => setCallState({ status: 'idle', partnerSocketId: null, partnerName: '', callType: 'video', isMeeting: false, passkey: '' });
+            const logCallHistory = (name, type, direction, missed) => setCallHistory(prev => [{ id: Date.now().toString(), name, type, direction, time: 'Just now', missed }, ...prev]);
 
-            const toggleMic = () => {
-                if (localStreamRef.current) {
-                    const audioTrack = localStreamRef.current.getAudioTracks()[0];
-                    if (audioTrack) {
-                        audioTrack.enabled = !audioTrack.enabled;
-                        setIsMicOn(audioTrack.enabled);
-                    }
-                }
-            };
-
-            const toggleCam = () => {
-                if (localStreamRef.current) {
-                    const videoTrack = localStreamRef.current.getVideoTracks()[0];
-                    if (videoTrack) {
-                        videoTrack.enabled = !videoTrack.enabled;
-                        setIsCamOn(videoTrack.enabled);
-                    }
-                }
-            };
-
-            const leaveSession = () => {
-                socket.emit('leave-room');
-                if (localStreamRef.current) localStreamRef.current.getTracks().forEach(track => track.stop());
-                Object.values(peersRef.current).forEach(pc => pc.close());
-                
-                peersRef.current = {};
-                setLocalStream(null);
-                localStreamRef.current = null;
-                setRemoteStreams({});
-                setSessionInfo(null);
-                setView('dashboard');
-            };
-
-            const handleHostCreateSession = () => {
-                const generatedKey = 'VC-' + Math.random().toString(36).substr(2, 6).toUpperCase();
-                setPasskey(generatedKey);
-                setSessionInfo({ passkey: generatedKey, isHost: true });
-                setView('session-ready');
-            };
-
-            const handleHostStartMeeting = async () => {
-                const hasMedia = await startLocalMedia();
-                if (!hasMedia) return;
-
-                socket.emit('create-room', { passkey: sessionInfo.passkey, maxUsers: participantsCount }, (res) => {
-                    if (res.success) {
-                        setView('active-session');
-                        handleUserActivity();
-                    } else setError(res.message);
+            // ==========================================
+            // 5. CALL ACTIONS
+            // ==========================================
+            const startDirectCall = async (targetContact, callType = 'video') => {
+                const stream = await startLocalMedia(callType === 'video');
+                if (!stream) return;
+                setCallState({ status: 'outgoing', partnerSocketId: null, partnerName: targetContact.username, callType, isMeeting: false, passkey: '' });
+                socket.emit('call:initiate', { targetUsername: targetContact.username, callType }, (res) => {
+                    if (res.success) setCallState(prev => ({ ...prev, partnerSocketId: res.targetSocketId }));
+                    else { showToast(res.message); stopAllMedia(); resetCallState(); }
                 });
             };
 
-            const handleJoinSubmit = async (e) => {
-                e.preventDefault();
-                setError('');
-                const cleanKey = passkey.trim().toUpperCase();
+            const acceptIncomingCall = async () => {
+                const stream = await startLocalMedia(callState.callType === 'video');
+                if (!stream) { rejectIncomingCall('No camera/mic access'); return; }
+                setCallState(prev => ({ ...prev, status: 'connected' }));
+                socket.emit('call:accept', { callerSocketId: callState.partnerSocketId, callType: callState.callType });
+                logCallHistory(callState.partnerName, callState.callType, 'incoming', false);
+            };
 
-                const hasMedia = await startLocalMedia();
-                if (!hasMedia) return;
+            const rejectIncomingCall = (reason = 'Call declined') => {
+                socket.emit('call:reject', { callerSocketId: callState.partnerSocketId, reason });
+                logCallHistory(callState.partnerName, callState.callType, 'incoming', true);
+                stopAllMedia(); resetCallState();
+            };
 
-                socket.emit('join-room', { passkey: cleanKey }, async (res) => {
+            const endActiveCall = () => {
+                if (callState.isMeeting) socket.emit('leave-room');
+                else if (callState.partnerSocketId) socket.emit('call:end', { targetSocketId: callState.partnerSocketId });
+                stopAllMedia(); resetCallState();
+            };
+
+            const handleCreateMeeting = async (passkey, maxUsers) => {
+                const stream = await startLocalMedia(true);
+                if (!stream) return;
+                socket.emit('create-room', { passkey, maxUsers }, (res) => {
+                    if (res.success) { setCallState({ status: 'connected', partnerSocketId: null, partnerName: 'Group Meeting', callType: 'video', isMeeting: true, passkey }); triggerUserActivity(); }
+                    else { showToast(res.message); stopAllMedia(); }
+                });
+            };
+
+            const handleJoinMeeting = async (passkey) => {
+                const stream = await startLocalMedia(true);
+                if (!stream) return;
+                socket.emit('join-room', { passkey }, async (res) => {
                     if (res.success) {
-                        setSessionInfo({ passkey: cleanKey, isHost: false });
-                        setView('active-session');
-                        handleUserActivity();
-
+                        setCallState({ status: 'connected', partnerSocketId: null, partnerName: 'Group Meeting', callType: 'video', isMeeting: true, passkey });
+                        triggerUserActivity();
                         for (const userId of res.existingUsers) {
                             const pc = createPeerConnection(userId);
                             const offer = await pc.createOffer();
                             await pc.setLocalDescription(offer);
                             socket.emit('webrtc-offer', { targetSocketId: userId, offer });
                         }
-                    } else {
-                        setError(res.message);
-                        if(localStreamRef.current) localStreamRef.current.getTracks().forEach(t => t.stop());
-                    }
+                    } else { showToast(res.message); stopAllMedia(); }
                 });
             };
 
-            const renderGridClasses = (count) => {
-                const base = "w-full h-full p-2 md:p-4 gap-2 md:gap-4 grid min-h-0";
-                if (count === 1) return `${base} grid-cols-1 grid-rows-1`;
-                if (count === 2) return `${base} grid-cols-1 md:grid-cols-2 grid-rows-2 md:grid-rows-1`;
-                if (count <= 4) return `${base} grid-cols-2 grid-rows-2`;
-                if (count <= 6) return `${base} grid-cols-2 md:grid-cols-3 grid-rows-3 md:grid-rows-2`;
-                if (count <= 9) return `${base} grid-cols-3 grid-rows-3`;
-                return `${base} grid-cols-3 md:grid-cols-4 grid-rows-4 md:grid-rows-3`;
+            const toggleMic = () => { if (localStreamRef.current) { const track = localStreamRef.current.getAudioTracks()[0]; if (track) { track.enabled = !track.enabled; setIsMicOn(track.enabled); } } };
+            const toggleCam = () => { if (localStreamRef.current) { const track = localStreamRef.current.getVideoTracks()[0]; if (track) { track.enabled = !track.enabled; setIsCamOn(track.enabled); } } };
+
+            // ==========================================
+            // 6. RENDER LOGIC
+            // ==========================================
+            if (!user) {
+                return (
+                    <div className="h-full w-full flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950">
+                        <div className="bg-slate-900/80 backdrop-blur-2xl p-8 rounded-3xl border border-slate-800 shadow-2xl w-full max-w-sm text-center fade-in">
+                            <div className="w-16 h-16 bg-gradient-to-tr from-indigo-600 to-violet-500 text-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-indigo-500/25"><Icons.Video className="w-8 h-8" /></div>
+                            <h1 className="text-2xl font-bold text-white tracking-tight mb-1">ConnectLive</h1>
+                            <p className="text-slate-400 text-xs mb-8">Secure peer-to-peer calling</p>
+                            <form onSubmit={(e) => {
+                                e.preventDefault();
+                                socket.emit('user:register', { username: e.target.username.value }, (res) => {
+                                    if (res.success) setUser(res.user); else showToast(res.message);
+                                });
+                            }} className="space-y-4">
+                                <input name="username" type="text" placeholder="Choose a username" required autoFocus className="w-full px-4 py-3.5 bg-slate-800/80 rounded-xl border border-slate-700/80 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <RippleButton type="submit" className="w-full py-3.5 rounded-xl text-sm font-semibold">Join Network</RippleButton>
+                            </form>
+                        </div>
+                        {toastMessage && <div className="fixed top-6 bg-rose-600 text-white text-xs px-4 py-2 rounded-full shadow-lg fade-in">{toastMessage}</div>}
+                    </div>
+                );
             }
 
+            if (callState.status === 'connected') {
+                const participantCount = Object.keys(remoteStreams).length + 1;
+                const gridClasses = participantCount === 1 ? "grid-cols-1 grid-rows-1" : participantCount === 2 ? "grid-cols-1 md:grid-cols-2 grid-rows-2 md:grid-rows-1" : participantCount <= 4 ? "grid-cols-2 grid-rows-2" : "grid-cols-2 md:grid-cols-3 grid-rows-3 md:grid-rows-2";
+                
+                return (
+                    <div className="fixed inset-0 bg-slate-950 flex flex-col items-center justify-center z-50 select-none" onMouseMove={triggerUserActivity} onTouchStart={triggerUserActivity}>
+                        <div className={`absolute top-0 left-0 w-full p-4 flex justify-between items-center z-20 transition-opacity duration-300 bg-gradient-to-b from-slate-950/80 to-transparent ${showControls ? 'opacity-100' : 'opacity-0'}`}>
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-xl bg-indigo-600/30 flex items-center justify-center text-indigo-400">{callState.isMeeting ? <Icons.Users className="w-5 h-5"/> : <Icons.Video className="w-5 h-5"/>}</div>
+                                <div>
+                                    <h3 className="font-semibold text-sm text-white">{callState.partnerName}</h3>
+                                    <p className="text-[11px] text-slate-400 flex items-center gap-1.5 font-mono"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>{formatDuration(callDuration)}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="w-full h-full p-2 flex items-center justify-center">
+                            <div className={`w-full h-full gap-2 grid min-h-0 ${gridClasses}`}>
+                                <VideoBox stream={localStream} name="You" muted={true} isLocal={true} />
+                                {Object.entries(remoteStreams).map(([peerId, stream]) => <VideoBox key={peerId} stream={stream} name={callState.isMeeting ? `User ${peerId.substring(0,4)}` : callState.partnerName} />)}
+                            </div>
+                        </div>
+                        <div className={`absolute bottom-8 left-1/2 -translate-x-1/2 bg-slate-900/80 backdrop-blur-2xl border border-white/10 p-2.5 rounded-full flex gap-3 shadow-2xl transition-all duration-300 z-30 ${showControls ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-95 pointer-events-none'}`}>
+                            <RippleButton onClick={toggleMic} variant={isMicOn ? 'secondary' : 'danger'} className="!rounded-full !w-14 !h-14 !p-0">{isMicOn ? <Icons.Mic className="w-5 h-5"/> : <Icons.MicOff className="w-5 h-5"/>}</RippleButton>
+                            <RippleButton onClick={toggleCam} variant={isCamOn ? 'secondary' : 'danger'} className="!rounded-full !w-14 !h-14 !p-0">{isCamOn ? <Icons.Video className="w-5 h-5"/> : <Icons.VideoOff className="w-5 h-5"/>}</RippleButton>
+                            <RippleButton onClick={endActiveCall} variant="danger" className="!rounded-full !w-14 !h-14 !p-0"><Icons.PhoneOff className="w-5 h-5" /></RippleButton>
+                        </div>
+                    </div>
+                );
+            }
+
+            const filteredContacts = contacts.filter(c => c.username.toLowerCase().includes(localSearchQuery.toLowerCase()));
+
             return (
-                <div className="h-screen w-screen flex items-center justify-center bg-gray-100 relative">
+                <div className="h-full w-full bg-slate-950 flex flex-col justify-between max-w-md mx-auto relative shadow-2xl border-x border-slate-900 overflow-hidden select-none">
                     
-                    {/* Non-Session Views */}
-                    {view !== 'active-session' && (
-                        <div className="p-4 w-full max-w-md">
-                            {view === 'dashboard' && (
-                                <div className="bg-white p-8 rounded-2xl shadow-xl fade-in text-center">
-                                    <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6">
-                                        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-                                    </div>
-                                    <h1 className="text-3xl font-bold text-gray-800 mb-8">ConnectLive</h1>
-                                    <div className="flex flex-col gap-4">
-                                        <RippleButton onClick={() => { setError(''); setView('create'); }} className="w-full">Create New Session</RippleButton>
-                                        <RippleButton onClick={() => { setError(''); setView('join'); }} variant="secondary" className="w-full">Join Existing Session</RippleButton>
-                                    </div>
-                                </div>
-                            )}
+                    {/* Header */}
+                    <div className="bg-slate-900/60 backdrop-blur-xl px-5 py-4 border-b border-slate-800/80 flex justify-between items-center z-10">
+                        <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white font-bold text-sm shadow-md shadow-indigo-600/20"><Icons.Video className="w-4 h-4"/></div>
+                            <span className="font-bold text-base text-white tracking-tight">ConnectLive</span>
+                        </div>
+                        <div className="px-2.5 py-1 bg-slate-800/80 border border-slate-700/60 rounded-full flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span className="text-xs font-medium text-slate-300">{user.username}</span>
+                        </div>
+                    </div>
 
-                            {view === 'create' && (
-                                <div className="bg-white p-8 rounded-2xl shadow-xl fade-in">
-                                    <button onClick={() => setView('dashboard')} className="text-gray-400 hover:text-gray-600 mb-4 flex items-center gap-1">Back</button>
-                                    <h2 className="text-2xl font-bold text-gray-800 mb-6">Create Session</h2>
-                                    <div className="flex flex-col gap-6">
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">Max Participants (2-10)</label>
-                                            <input type="number" min="2" max="10" value={participantsCount} onChange={(e) => setParticipantsCount(e.target.value)} className="w-full px-4 py-3 rounded-lg border focus:ring-2 focus:ring-blue-500 outline-none" required />
+                    {toastMessage && <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 bg-indigo-600/90 backdrop-blur-md text-white text-xs px-4 py-2 rounded-full shadow-lg fade-in">{toastMessage}</div>}
+
+                    <div className="flex-1 overflow-y-auto no-scrollbar p-4 pb-24 space-y-4">
+                        
+                        {activeTab === 'contacts' && (
+                            <div className="space-y-4 fade-in">
+                                
+                                {/* GLOBAL SEARCH UI */}
+                                <form onSubmit={(e) => {
+                                    e.preventDefault();
+                                    if (!globalSearchQuery.trim()) return;
+                                    setIsSearching(true);
+                                    socket.emit('users:search', { query: globalSearchQuery }, (res) => {
+                                        setIsSearching(false);
+                                        if (res.success) setGlobalSearchResults(res.results);
+                                    });
+                                }} className="flex gap-2">
+                                    <div className="relative flex-1">
+                                        <Icons.Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                                        <input 
+                                            type="text" 
+                                            value={globalSearchQuery}
+                                            onChange={(e) => setGlobalSearchQuery(e.target.value)}
+                                            placeholder="Find people globally..." 
+                                            className="w-full bg-slate-900/80 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition" 
+                                        />
+                                    </div>
+                                    <RippleButton type="submit" variant="secondary" disabled={isSearching} className="px-4 py-2.5 rounded-xl text-xs font-semibold">
+                                        {isSearching ? '...' : 'Search'}
+                                    </RippleButton>
+                                </form>
+
+                                {/* GLOBAL SEARCH RESULTS */}
+                                {globalSearchResults !== null && (
+                                    <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 space-y-2 mt-2 fade-in">
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Search Results ({globalSearchResults.length})</span>
+                                            <button type="button" onClick={() => setGlobalSearchResults(null)} className="text-[10px] text-slate-500 hover:text-slate-300">Clear</button>
                                         </div>
-                                        <RippleButton onClick={handleHostCreateSession} className="w-full">Generate Passkey</RippleButton>
+                                        
+                                        {globalSearchResults.length === 0 ? (
+                                            <p className="text-xs text-slate-500 text-center py-2">No new users found.</p>
+                                        ) : (
+                                            <div className="space-y-2 max-h-40 overflow-y-auto no-scrollbar">
+                                                {globalSearchResults.map(u => (
+                                                    <div key={u.username} className="bg-slate-800/50 rounded-xl p-2.5 flex justify-between items-center border border-slate-700/50">
+                                                        <div className="flex items-center gap-2">
+                                                            <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-300">
+                                                                {u.username.charAt(0).toUpperCase()}
+                                                            </div>
+                                                            <h4 className="text-xs font-medium text-white">{u.username}</h4>
+                                                        </div>
+                                                        <RippleButton 
+                                                            variant="secondary" 
+                                                            className="!py-1.5 !px-3 !rounded-lg text-[10px]"
+                                                            onClick={() => {
+                                                                socket.emit('contact:add', { targetUsername: u.username }, (res) => {
+                                                                    showToast(res.message);
+                                                                    if (res.success) {
+                                                                        setGlobalSearchResults(prev => prev.filter(r => r.username !== u.username));
+                                                                    }
+                                                                });
+                                                            }}
+                                                        >
+                                                            Add
+                                                        </RippleButton>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
                                     </div>
-                                </div>
-                            )}
+                                )}
 
-                            {view === 'session-ready' && (
-                                <div className="bg-white p-8 rounded-2xl shadow-xl fade-in text-center">
-                                    <h2 className="text-2xl font-bold text-gray-800 mb-2">Session Ready!</h2>
-                                    <p className="text-gray-500 mb-6">Share this key with participants.</p>
-                                    <div className="bg-gray-50 border rounded-xl p-6 mb-6">
-                                        <p className="text-4xl font-mono font-bold text-blue-600 tracking-widest">{sessionInfo?.passkey}</p>
+                                {/* LOCAL FRIENDS FILTER */}
+                                <div className="relative mt-2">
+                                    <Icons.Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                                    <input type="text" placeholder="Filter my friends..." value={localSearchQuery} onChange={(e) => setLocalSearchQuery(e.target.value)} className="w-full bg-slate-900/80 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none" />
+                                </div>
+
+                                <div className="px-1"><span className="text-xs font-semibold uppercase tracking-wider text-slate-400">My Friends ({filteredContacts.length})</span></div>
+
+                                {filteredContacts.length === 0 ? (
+                                    <div className="bg-slate-900/40 rounded-2xl border border-slate-900 p-8 text-center text-slate-400 text-xs">No friends found. Search globally to add some!</div>
+                                ) : (
+                                    <div className="space-y-2">
+                                        {filteredContacts.map((contact, i) => (
+                                            <div key={i} className="bg-slate-900/70 border border-slate-800/80 p-3.5 rounded-2xl flex items-center justify-between">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="relative">
+                                                        <div className="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-semibold text-slate-300 text-sm">{contact.username.charAt(0).toUpperCase()}</div>
+                                                        <span className={`w-2.5 h-2.5 rounded-full absolute bottom-0 right-0 border-2 border-slate-900 ${contact.status === 'online' ? 'bg-emerald-500' : contact.status === 'busy' ? 'bg-amber-500' : 'bg-slate-500'}`}></span>
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="text-sm font-medium text-white">{contact.username}</h4>
+                                                        <span className="text-[11px] text-slate-400 capitalize">{contact.status}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="flex gap-2">
+                                                    <RippleButton variant="icon" onClick={() => startDirectCall(contact, 'audio')} disabled={contact.status !== 'online'}><Icons.Phone className="w-4 h-4" /></RippleButton>
+                                                    <RippleButton variant="icon" onClick={() => startDirectCall(contact, 'video')} disabled={contact.status !== 'online'}><Icons.Video className="w-4 h-4" /></RippleButton>
+                                                </div>
+                                            </div>
+                                        ))}
                                     </div>
-                                    {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
-                                    <RippleButton onClick={handleHostStartMeeting} className="w-full mb-3">Enter Room (Requires Camera)</RippleButton>
-                                    <RippleButton onClick={() => setView('dashboard')} variant="secondary" className="w-full">Cancel</RippleButton>
-                                </div>
-                            )}
+                                )}
+                            </div>
+                        )}
 
-                            {view === 'join' && (
-                                <div className="bg-white p-8 rounded-2xl shadow-xl fade-in">
-                                    <button onClick={() => setView('dashboard')} className="text-gray-400 hover:text-gray-600 mb-4 flex items-center gap-1">Back</button>
-                                    <h2 className="text-2xl font-bold text-gray-800 mb-6">Join Session</h2>
-                                    <form onSubmit={handleJoinSubmit} className="flex flex-col gap-6">
+                        {/* TAB 2 & 3: CALLS & MEETINGS */}
+                        {activeTab === 'calls' && (
+                            <div className="space-y-3 fade-in">
+                                <div className="px-1"><span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Activity Log</span></div>
+                                {callHistory.length === 0 ? (
+                                    <div className="bg-slate-900/40 rounded-2xl border border-slate-900 p-8 text-center text-slate-400 text-xs">No recent calls.</div>
+                                ) : (
+                                    <div className="space-y-2">
+                                        {callHistory.map((item) => (
+                                            <div key={item.id} className="bg-slate-900/70 border border-slate-800/80 p-3.5 rounded-2xl flex items-center justify-between">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300">
+                                                        {item.type === 'video' ? <Icons.Video className="w-4 h-4" /> : <Icons.Phone className="w-4 h-4" />}
+                                                    </div>
+                                                    <div>
+                                                        <h4 className={`text-xs font-semibold ${item.missed ? 'text-rose-400' : 'text-slate-200'}`}>{item.name}</h4>
+                                                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                                                            {item.direction === 'incoming' ? <Icons.IncomingCall className={`w-3 h-3 ${item.missed ? 'text-rose-500' : 'text-emerald-500'}`} /> : <Icons.OutgoingCall className="w-3 h-3 text-indigo-400" />}
+                                                            <span>{item.time}</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {activeTab === 'meetings' && (
+                            <div className="space-y-4 fade-in">
+                                <div className="bg-gradient-to-br from-slate-900 to-indigo-950/40 border border-indigo-500/20 p-5 rounded-3xl space-y-4 shadow-xl">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-2xl bg-indigo-600/30 text-indigo-400 flex items-center justify-center border border-indigo-500/30"><Icons.Plus className="w-5 h-5"/></div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-2">Enter Passkey</label>
-                                            <input type="text" value={passkey} onChange={(e) => setPasskey(e.target.value)} placeholder="VC-XXXXXX" className="w-full px-4 py-3 rounded-lg border focus:ring-2 focus:ring-blue-500 outline-none uppercase font-mono tracking-wider" required />
+                                            <h3 className="text-sm font-semibold text-white">Create Group Meeting</h3>
+                                            <p className="text-[11px] text-slate-400">Generate an instant passkey room</p>
                                         </div>
-                                        {error && <p className="text-red-500 text-sm">{error}</p>}
-                                        <RippleButton type="submit" className="w-full">Join Meeting (Requires Camera)</RippleButton>
+                                    </div>
+                                    <RippleButton onClick={() => handleCreateMeeting('VC-' + Math.random().toString(36).substring(2, 8).toUpperCase(), 6)} className="w-full py-3 rounded-xl text-xs font-semibold gap-2">
+                                        <Icons.Plus className="w-4 h-4"/> Host New Session
+                                    </RippleButton>
+                                </div>
+                                <div className="bg-slate-900/70 border border-slate-800 p-5 rounded-3xl space-y-3">
+                                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Join with Passkey</h3>
+                                    <form onSubmit={(e) => { e.preventDefault(); handleJoinMeeting(e.target.passkey.value.trim().toUpperCase()); }} className="flex gap-2">
+                                        <input name="passkey" type="text" placeholder="e.g. VC-A1B2C3" required className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white uppercase font-mono tracking-wider focus:outline-none focus:border-indigo-500" />
+                                        <RippleButton type="submit" variant="secondary" className="px-4 py-2.5 rounded-xl text-xs font-semibold">Join</RippleButton>
                                     </form>
                                 </div>
-                            )}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Bottom Nav */}
+                    <div className="bg-slate-900/80 backdrop-blur-2xl border-t border-slate-800 px-6 py-3 flex justify-around items-center z-20">
+                        <button onClick={() => setActiveTab('contacts')} className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'contacts' ? 'text-indigo-400 scale-105' : 'text-slate-500 hover:text-slate-300'}`}>
+                            <Icons.Users className="w-5 h-5" />
+                            <span className="text-[10px] font-medium">Contacts</span>
+                        </button>
+                        <button onClick={() => setActiveTab('calls')} className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'calls' ? 'text-indigo-400 scale-105' : 'text-slate-500 hover:text-slate-300'}`}>
+                            <Icons.Clock className="w-5 h-5" />
+                            <span className="text-[10px] font-medium">Recent</span>
+                        </button>
+                        <button onClick={() => setActiveTab('meetings')} className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'meetings' ? 'text-indigo-400 scale-105' : 'text-slate-500 hover:text-slate-300'}`}>
+                            <Icons.Grid className="w-5 h-5" />
+                            <span className="text-[10px] font-medium">Meetings</span>
+                        </button>
+                    </div>
+
+                    {/* MODALS */}
+                    {callState.status === 'outgoing' && (
+                        <div className="absolute inset-0 bg-slate-950/95 backdrop-blur-2xl z-50 flex flex-col items-center justify-between p-12 fade-in">
+                            <div className="text-center mt-12 space-y-4">
+                                <div className="w-24 h-24 rounded-full bg-indigo-600 text-white flex items-center justify-center text-3xl font-bold mx-auto pulse-ring">{callState.partnerName.charAt(0).toUpperCase()}</div>
+                                <h3 className="text-xl font-bold text-white">{callState.partnerName}</h3>
+                                <p className="text-xs text-indigo-400 font-medium">Calling ({callState.callType})...</p>
+                            </div>
+                            <RippleButton variant="danger" onClick={endActiveCall} className="!rounded-full !w-16 !h-16 !p-0"><Icons.PhoneOff className="w-6 h-6"/></RippleButton>
                         </div>
                     )}
 
-                    {/* Active Session View - Fullscreen with no scroll */}
-                    {view === 'active-session' && (
-                        <div 
-                            className="fixed inset-0 bg-gray-950 flex flex-col items-center justify-center overflow-hidden fade-in"
-                            onMouseMove={handleUserActivity}
-                            onTouchStart={handleUserActivity}
-                        >
-                            
-                            {/* Floating Header */}
-                            <div className={`absolute top-0 left-0 w-full p-4 flex justify-between items-center z-10 transition-opacity duration-300 bg-gradient-to-b from-black/60 to-transparent ${showControls ? 'opacity-100' : 'opacity-0'}`}>
-                                <span className="font-bold text-white text-lg flex items-center gap-2">
-                                    <svg className="w-5 h-5 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
-                                    ConnectLive
-                                </span>
-                                <span className="bg-gray-800/80 backdrop-blur-sm border border-gray-700/50 px-3 py-1 rounded-md text-xs font-mono tracking-widest text-white">
-                                    {sessionInfo?.passkey}
-                                </span>
+                    {callState.status === 'incoming' && (
+                        <div className="absolute inset-0 bg-slate-950/95 backdrop-blur-2xl z-50 flex flex-col items-center justify-between p-12 fade-in">
+                            <div className="text-center mt-12 space-y-4">
+                                <div className="w-24 h-24 rounded-full bg-emerald-600 text-white flex items-center justify-center text-3xl font-bold mx-auto pulse-ring">{callState.partnerName.charAt(0).toUpperCase()}</div>
+                                <h3 className="text-xl font-bold text-white">{callState.partnerName}</h3>
+                                <p className="text-xs text-emerald-400 font-medium">Incoming {callState.callType} Call</p>
                             </div>
-                            
-                            {/* Auto-Fitting Grid Container */}
-                            <div className="w-full h-full flex flex-col justify-center items-center">
-                                <div className={renderGridClasses(Object.keys(remoteStreams).length + 1)}>
-                                    {/* isLocal=true ensures your video is flipped like a mirror */}
-                                    <VideoBox stream={localStream} name="You" muted={true} isLocal={true} />
-                                    
-                                    {Object.entries(remoteStreams).map(([id, stream]) => (
-                                        <VideoBox key={id} stream={stream} name={`Peer ${id.substring(0,4)}`} />
-                                    ))}
-                                </div>
+                            <div className="flex gap-10">
+                                <RippleButton variant="danger" onClick={() => rejectIncomingCall('Call declined')} className="!rounded-full !w-16 !h-16 !p-0"><Icons.PhoneOff className="w-6 h-6"/></RippleButton>
+                                <RippleButton variant="success" onClick={acceptIncomingCall} className="!rounded-full !w-16 !h-16 !p-0 animate-bounce"><Icons.Phone className="w-6 h-6"/></RippleButton>
                             </div>
-                            
-                            {/* Floating Controls Overlay */}
-                            <div className={`absolute bottom-6 md:bottom-10 left-1/2 -translate-x-1/2 bg-gray-800/60 backdrop-blur-xl border border-gray-700/50 p-2 md:p-3 rounded-full flex gap-3 md:gap-4 shadow-2xl transition-all duration-500 ${showControls ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-12 scale-95 pointer-events-none'}`}>
-                                <RippleButton onClick={toggleMic} variant={isMicOn ? 'dark' : 'danger'} className="!rounded-full w-12 !h-12 md:w-14 md:!h-14 !p-0">
-    {isMicOn ? (
-        <svg className="w-5 h-5 md:w-6 md:h-6" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm5-3a1 1 0 0 0-2 0 3 3 0 0 1-6 0 1 1 0 0 0-2 0 5 5 0 0 0 4 4.9V19H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-3.1a5 5 0 0 0 4-4.9Z"/>
-        </svg>
-    ) : (
-        <svg className="w-5 h-5 md:w-6 md:h-6" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M5.27 4.27a1 1 0 0 0-1.42 1.42L8 9.84V11a4 4 0 0 0 5.92 3.5l2.81 2.81A6 6 0 0 1 13 18.91V21h2a1 1 0 1 0 0-2h-.8v-.5a7 7 0 0 0 3.03-1.78l1.5 1.5a1 1 0 0 0 1.42-1.42l-14.88-14.88ZM12 14a3 3 0 0 1-3-3v-.16l3.16 3.16H12Zm5-3a1 1 0 0 0-2 0v.17l2 2V11Zm-8.84-7.4A3 3 0 0 1 14 6v2.17l2 2V6a4 4 0 0 0-7.84-1.4L8.16 5.6Z"/>
-        </svg>
-    )}
-</RippleButton>
-
-<RippleButton onClick={toggleCam} variant={isCamOn ? 'dark' : 'danger'} className="!rounded-full w-12 !h-12 md:w-14 md:!h-14 !p-0">
-    {isCamOn ? (
-        <svg className="w-5 h-5 md:w-6 md:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <rect x="3" y="6" width="13" height="12" rx="2" strokeWidth="2"/>
-            <path d="M16 10.5L21 7.5V16.5L16 13.5V10.5Z" strokeWidth="2" strokeLinejoin="round"/>
-        </svg>
-    ) : (
-        <svg className="w-5 h-5 md:w-6 md:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path d="M3 3L21 21" strokeWidth="2" strokeLinecap="round"/>
-            <rect x="3" y="6" width="13" height="12" rx="2" strokeWidth="2"/>
-            <path d="M16 10.5L21 7.5V16.5L16 13.5V10.5Z" strokeWidth="2" strokeLinejoin="round"/>
-        </svg>
-    )}
-</RippleButton>
-                                <RippleButton onClick={leaveSession} variant="danger" className="!rounded-full w-12 !h-12 md:w-14 md:!h-14 !p-0 shadow-lg shadow-red-500/20">
-    <svg className="w-5 h-5 md:w-6 md:h-6 mx-auto" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M6.62 10.79a15.46 15.46 0 0 0 6.59 6.59l2.2-2.2a1.5 1.5 0 0 1 1.53-.36c.82.27 1.68.41 2.56.41a1.5 1.5 0 0 1 1.5 1.5V20a1.5 1.5 0 0 1-1.5 1.5C11.49 21.5 2.5 12.51 2.5 1.5A1.5 1.5 0 0 1 4 0h3.27a1.5 1.5 0 0 1 1.5 1.5c0 .88.14 1.74.41 2.56a1.5 1.5 0 0 1-.36 1.53l-2.2 2.2Z"
-              transform="rotate(135 12 12)"/>
-    </svg>
-</RippleButton>
-                            </div>
-
                         </div>
                     )}
                 </div>
@@ -441,6 +571,15 @@
 
         const root = ReactDOM.createRoot(document.getElementById('root'));
         root.render(<App />);
+    </script>
+    <script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+            .then(reg => console.log('Service Worker Registered!', reg.scope))
+            .catch(err => console.error('Service Worker Failed!', err));
+        });
+    }
     </script>
 </body>
 </html>

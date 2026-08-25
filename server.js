@@ -1,4 +1,5 @@
 const express = require('express');
+const compression = require('compression'); // Shrinks files for faster load times
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
@@ -6,16 +7,19 @@ const path = require('path');
 const app = express();
 const server = http.createServer(app);
 
-// FIX: Explicitly configure CORS for Socket.io to prevent cloud proxy blocking
+// Explicitly configure CORS for Socket.io to prevent cloud proxy blocking
 const io = new Server(server, {
     cors: {
-        origin: "*", // Allows connections when hosted on Render
+        origin: "*", 
         methods: ["GET", "POST"]
     }
 });
 
-// Serve the index.html file statically
-app.use(express.static(path.join(__dirname)));
+// Enable gzip compression
+app.use(compression());
+
+// Serve static files and cache them for 7 days to speed up slow networks
+app.use(express.static(path.join(__dirname), { maxAge: '7d' }));
 
 // In-memory room store: roomPasskey -> { maxUsers, participants: Map }
 const rooms = new Map();
@@ -45,7 +49,7 @@ io.on('connection', (socket) => {
     socket.on('join-room', ({ passkey }, callback) => {
         const room = rooms.get(passkey);
 
-        // FIX: Clearer error if the joiner tries to connect before the host clicks "Enter Room"
+        // Clearer error if the joiner tries to connect before the host enters
         if (!room) return callback({ success: false, message: 'Host has not entered the room yet, or passkey is invalid.' });
         if (room.participants.size >= room.maxUsers) return callback({ success: false, message: 'Session is full.' });
 
@@ -96,7 +100,7 @@ io.on('connection', (socket) => {
     socket.on('disconnect', handleLeave);
 });
 
-// Using dynamic port for Render
+// Using dynamic port for Render deployment
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
     console.log(`\n=========================================`);
